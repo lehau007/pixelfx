@@ -15,9 +15,28 @@ target takes the hit. Twelve whole moves chain the effects into attacks from win
 It's also a block on Patch: [play pixelfx on Patch](https://patch.gg/patch/pixel-effects), pick an effect and a
 palette, and start a browser game from it.
 
-**[open the gallery](https://patch-gg.github.io/pixelfx/)** · [catalog](docs/CATALOG.md) · [acting](#acting) ·
+**[open the gallery](https://patch-gg.github.io/pixelfx/)** · [fork changes](#fork-changes-vs-patch-ggpixelfx) · [catalog](docs/CATALOG.md) · [acting](#acting) ·
 [the skill](#the-skill) · [make your own](#make-your-own) · [publish it on patch](#publish-it-on-patch) ·
 [how it works](#how-it-works)
+
+## fork changes (vs. patch-gg/pixelfx).
+
+This fork (`lehau007/pixelfx`) extends `tools/render.mjs` and `tools/lib/fxlib.mjs` with a **transparent video/compositing export step** for video editing pipelines (ffmpeg, PIL/Pillow, Motion Canvas, Premiere/Resolve). All 244 effects, core engine, and upstream CLI flags work identically to [patch-gg/pixelfx](https://github.com/patch-gg/pixelfx).
+
+| Output | Upstream (`patch-gg/pixelfx`) | This fork (`lehau007/pixelfx`) |
+|---|---|---|
+| `--apng` | Not supported | Exports `anim.apng` — full 8-bit RGBA animated PNG (preserves translucent glow) |
+| `--mov` | Not supported | Exports `anim.mov` — ProRes 4444 (`yuva444p10le`) with alpha for ffmpeg `overlay` / NLEs |
+| `--frames` | Not supported | Exports `frames/0000.png`… + `frames/meta.json` (transparent PNG sequence, no ffmpeg needed) |
+| `--gif` | Opaque backdrop only (`f.color`) | Adds `--alpha` flag to export transparent GIF (`f.clear` + reserved transparent palette) |
+| `contact.png` | Always generated | Adds `--no-contact` flag to skip `contact.png` when batch-exporting clean assets |
+
+Quick example:
+
+```bash
+node tools/render.mjs ice/frost-nova --apng --mov --frames --no-contact --scale 4
+node tools/render.mjs fire/torch --gif --alpha --no-contact
+```
 
 The method is [Hugo Duprez](https://x.com/HugoDuprez)'s, from [How to make (good) pixel art effects with
 Claude](https://www.spritefusion.com/blog/how-to-make-good-pixel-art-effects-with-claude): code is clay, trust your
