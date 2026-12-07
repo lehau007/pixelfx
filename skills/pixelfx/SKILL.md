@@ -73,6 +73,11 @@ additive over dark scenes; for bright scenes, render a recolored version or keep
 
 For the full library: `node tools/render.mjs <category> --sheet` does a whole category.
 
+**Video editing / compositing** (ffmpeg, PIL/Pillow, Motion Canvas, NLEs):
+`node tools/render.mjs ice/frost-nova --apng --mov --frames --no-contact --scale 4` writes transparent overlays:
+`anim.apng` (full 8-bit RGBA animated PNG), `anim.mov` (ProRes 4444 `yuva444p10le`), and `frames/0000.png`… +
+`frames/meta.json` (no ffmpeg needed). Add `--alpha` with `--gif` for a transparent GIF.
+
 **A hit needs a body behind it.** An effect alone looks like a sticker. Effects with a character carry an `act`: when the body winds
 up, when to freeze, how the target reacts. Use it whichever way the game is built:
 

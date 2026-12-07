@@ -97,6 +97,18 @@ pink without touching its code:
 node tools/render.mjs fire/torch --gif --opts '{"palette": ["#102","#215","#43a","#8cf","#cff","#fff"]}'
 ```
 
+**For video editing and compositing** (ffmpeg, PIL/Pillow, Motion Canvas, Premiere/Resolve), export transparent overlays:
+
+```bash
+node tools/render.mjs ice/frost-nova --apng --mov --frames --no-contact --scale 4
+node tools/render.mjs fire/torch --gif --alpha --no-contact
+```
+
+- `--apng` writes `anim.apng` (full 8-bit RGBA animated PNG, preserving translucent glow).
+- `--mov` writes `anim.mov` (ProRes 4444 `yuva444p10le` with alpha, ready for ffmpeg `overlay` or NLEs).
+- `--frames` writes `frames/0000.png`… plus `frames/meta.json` (no ffmpeg required).
+- `--alpha` enables transparent background for `--gif`; `--no-contact` skips `contact.png`.
+
 ## acting.
 
 <p align="center">

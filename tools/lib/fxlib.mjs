@@ -241,24 +241,59 @@ export function spriteSheet(fx, r, name) {
   return { png: img.png(), json };
 }
 
-/** Animated preview through ffmpeg (GIF or MP4), scaled k times. Returns false if ffmpeg is missing. */
-export function writeVideo(file, r, k, { loops = 1 } = {}) {
+/**
+ * Animated preview/export through ffmpeg (GIF, MP4, APNG, or ProRes 4444 MOV), scaled k times.
+ * Pass `alpha: true` to use transparent frames (`f.clear`) instead of the backdrop (`f.color`).
+ * Returns false if ffmpeg is missing.
+ */
+export function writeVideo(file, r, k, { loops = 1, alpha = false } = {}) {
   const { w, h, frames, fps } = r, W = w * k, H = h * k;
-  const evenW = W + (W % 2), evenH = H + (H % 2), mp4 = file.endsWith(".mp4");
+  const evenW = W + (W % 2), evenH = H + (H % 2);
+  const mp4 = file.endsWith(".mp4"), apng = file.endsWith(".apng"), mov = file.endsWith(".mov");
+  const useAlpha = alpha || apng || mov;
   const parts = [];
-  for (let l = 0; l < loops; l++) for (const f of frames) parts.push(Buffer.from(upscale(f.color, w, h, k).buffer));
-  const vf = mp4
-    ? `pad=${evenW}:${evenH}:0:0:black,format=yuv420p`
-    : "split[a][b];[a]palettegen=max_colors=255:stats_mode=full[p];[b][p]paletteuse=dither=none";
-  const args = ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${W}x${H}`, "-r", String(fps), "-i", "-", "-vf", vf];
-  if (mp4) args.push("-c:v", "libx264", "-crf", "14", "-preset", "slow", "-movflags", "+faststart");
-  else args.push("-loop", "0");
+  for (let l = 0; l < loops; l++) {
+    for (const f of frames) {
+      const src = useAlpha ? f.clear : f.color;
+      parts.push(Buffer.from(upscale(src, w, h, k).buffer));
+    }
+  }
+  const args = ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${W}x${H}`, "-r", String(fps), "-i", "-"];
+  if (mp4) {
+    args.push("-vf", `pad=${evenW}:${evenH}:0:0:black,format=yuv420p`, "-c:v", "libx264", "-crf", "14", "-preset", "slow", "-movflags", "+faststart");
+  } else if (apng) {
+    args.push("-f", "apng", "-plays", "0");
+  } else if (mov) {
+    args.push("-vf", `pad=${evenW}:${evenH}:0:0:0x00000000,format=yuva444p10le`, "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le");
+  } else if (useAlpha) {
+    args.push("-vf", "split[a][b];[a]palettegen=max_colors=255:reserve_transparent=on:stats_mode=full[p];[b][p]paletteuse=alpha_threshold=128:dither=none", "-loop", "0");
+  } else {
+    args.push("-vf", "split[a][b];[a]palettegen=max_colors=255:stats_mode=full[p];[b][p]paletteuse=dither=none", "-loop", "0");
+  }
   args.push(file);
   mkdirSync(dirname(file), { recursive: true });
   const res = spawnSync("ffmpeg", args, { input: Buffer.concat(parts), maxBuffer: 1 << 30 });
   if (res.error) return false;
   if (res.status !== 0) throw new Error(`ffmpeg failed: ${res.stderr}`);
   return true;
+}
+
+/** Export numbered PNG frames (default transparent) + meta.json for video pipelines (no ffmpeg required). */
+export function writeFrames(dir, fx, r, k = 1, { alpha = true } = {}) {
+  const { w, h, frames, fps } = r, W = w * k, H = h * k;
+  mkdirSync(dir, { recursive: true });
+  const digits = Math.max(4, String(frames.length).length);
+  frames.forEach((f, i) => {
+    const rgba = upscale(alpha ? f.clear : f.color, w, h, k);
+    writeFileSync(join(dir, `${String(i).padStart(digits, "0")}.png`), encodePNG(W, H, rgba));
+  });
+  const m = fx.meta;
+  const meta = {
+    id: fx.id, name: m.name, fps, loop: m.loop, frames: frames.length,
+    size: [W, H], scale: k, pivot: [m.origin[0] * k, m.origin[1] * k], alpha,
+  };
+  writeFileSync(join(dir, "meta.json"), JSON.stringify(meta, null, 2));
+  return dir;
 }
 
 export function save(file, buf) {
